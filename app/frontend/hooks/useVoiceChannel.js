@@ -3,17 +3,23 @@ import { createConsumer } from '@rails/actioncable'
 
 export function useVoiceChannel({ language, onEvent }) {
   const [state, setState] = useState('idle')
+  const [connectionStatus, setConnectionStatus] = useState('disconnected')
   const [audioQueue, setAudioQueue] = useState([])
+  const [chunksSent, setChunksSent] = useState(0)
+  const [lastError, setLastError] = useState(null)
   const channelRef = useRef(null)
   const consumerRef = useRef(null)
 
   useEffect(() => {
+    setConnectionStatus('connecting')
     consumerRef.current = createConsumer()
 
     channelRef.current = consumerRef.current.subscriptions.create(
       { channel: 'VoiceChannel', language },
       {
         received(data) {
+          console.log('[WS] Received:', data)
+
           if (data instanceof ArrayBuffer || data instanceof Blob) {
             setAudioQueue(prev => [...prev, data])
             return
@@ -22,6 +28,7 @@ export function useVoiceChannel({ language, onEvent }) {
           const { event, ...payload } = data
 
           if (event === 'session_ready') {
+            console.log('[WS] Session ready:', payload)
             setState(payload.state)
           }
 
@@ -29,16 +36,30 @@ export function useVoiceChannel({ language, onEvent }) {
             setState(payload.state)
           }
 
+          if (event === 'error') {
+            console.error('[WS] Error:', payload)
+            setLastError(payload.message || 'Unknown error')
+          }
+
           onEvent?.(event, payload)
         },
 
         connected() {
-          console.log('Voice channel connected')
+          console.log('[WS] Voice channel connected')
+          setConnectionStatus('connected')
+          setLastError(null)
         },
 
         disconnected() {
-          console.log('Voice channel disconnected')
+          console.log('[WS] Voice channel disconnected')
+          setConnectionStatus('disconnected')
           setState('idle')
+        },
+
+        rejected() {
+          console.error('[WS] Voice channel rejected')
+          setConnectionStatus('rejected')
+          setLastError('Connection rejected')
         }
       }
     )
@@ -50,17 +71,23 @@ export function useVoiceChannel({ language, onEvent }) {
   }, [language, onEvent])
 
   const sendAudio = useCallback((audioChunk) => {
-    if (!channelRef.current) return
+    if (!channelRef.current) {
+      console.warn('[WS] Cannot send audio: channel not ready')
+      return
+    }
 
     const base64 = arrayBufferToBase64(audioChunk)
     channelRef.current.perform('audio_chunk', { audio: base64 })
+    setChunksSent(prev => prev + 1)
   }, [])
 
   const endSpeech = useCallback(() => {
+    console.log('[WS] Sending end_of_speech')
     channelRef.current?.perform('end_of_speech')
   }, [])
 
   const stopGeneration = useCallback(() => {
+    console.log('[WS] Sending stop_generation')
     channelRef.current?.perform('stop_generation')
     setAudioQueue([])
   }, [])
@@ -77,14 +104,22 @@ export function useVoiceChannel({ language, onEvent }) {
     return next
   }, [audioQueue])
 
+  const resetChunkCounter = useCallback(() => {
+    setChunksSent(0)
+  }, [])
+
   return {
     state,
+    connectionStatus,
     audioQueue,
+    chunksSent,
+    lastError,
     sendAudio,
     endSpeech,
     stopGeneration,
     setLanguage,
-    consumeAudio
+    consumeAudio,
+    resetChunkCounter
   }
 }
 

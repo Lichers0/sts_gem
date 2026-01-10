@@ -5,6 +5,7 @@ import AudioPlayer from './AudioPlayer'
 import AudioRecorder from './AudioRecorder'
 import StatusIndicator from './StatusIndicator'
 import TranscriptLog from './TranscriptLog'
+import DebugPanel from './DebugPanel'
 
 export default function VoiceChat({ language = 'ru' }) {
   const [messages, setMessages] = useState([])
@@ -12,6 +13,8 @@ export default function VoiceChat({ language = 'ru' }) {
   const [isThinking, setIsThinking] = useState(false)
 
   const handleEvent = useCallback((event, payload) => {
+    console.log('[VoiceChat] Event:', event, payload)
+
     switch (event) {
       case 'transcript_partial':
         setPartialText(payload.text)
@@ -34,13 +37,29 @@ export default function VoiceChat({ language = 'ru' }) {
     }
   }, [])
 
-  const { state, sendAudio, endSpeech, stopGeneration, audioQueue } = useVoiceChannel({
+  const {
+    state,
+    connectionStatus,
+    chunksSent,
+    lastError,
+    sendAudio,
+    endSpeech,
+    stopGeneration,
+    audioQueue
+  } = useVoiceChannel({
     language,
     onEvent: handleEvent
   })
 
-  const { isRecording, startRecording, stopRecording } = useVAD({
-    onSpeechStart: () => {},
+  const {
+    isRecording,
+    isSpeaking,
+    audioLevel,
+    error: vadError,
+    startRecording,
+    stopRecording
+  } = useVAD({
+    onSpeechStart: () => console.log('[VoiceChat] Speech started'),
     onAudioChunk: sendAudio,
     onSpeechEnd: endSpeech
   })
@@ -52,6 +71,15 @@ export default function VoiceChat({ language = 'ru' }) {
 
   return (
     <div className="flex flex-col h-screen max-w-2xl mx-auto p-4">
+      <DebugPanel
+        connectionStatus={connectionStatus}
+        chunksSent={chunksSent}
+        audioLevel={audioLevel}
+        isSpeaking={isSpeaking}
+        lastError={lastError}
+        vadError={vadError}
+      />
+
       <StatusIndicator state={state} isRecording={isRecording} />
 
       <TranscriptLog
