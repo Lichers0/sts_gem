@@ -18,6 +18,8 @@ require_relative "sts_voice/session/manager"
 require_relative "sts_voice/pipeline/barge_in_handler"
 require_relative "sts_voice/pipeline/orchestrator"
 
+require_relative "sts_voice/protocol/handler"
+
 module StsVoice
   class << self
     def configure
