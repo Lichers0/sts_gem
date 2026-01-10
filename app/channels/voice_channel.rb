@@ -36,8 +36,8 @@ class VoiceChannel < ApplicationCable::Channel
 
   def broadcast_event(event, payload = {})
     if payload.is_a?(String) && payload.encoding == Encoding::BINARY
-      transmit({ event: "audio_chunk", binary: true })
-      transmit(payload)
+      # Encode binary audio as base64 for JSON transport
+      transmit({ event: "audio_chunk", audio: Base64.strict_encode64(payload) })
     else
       transmit({ event: event.to_s, **payload })
     end

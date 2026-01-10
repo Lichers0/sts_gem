@@ -35,15 +35,18 @@ module StsVoice
 
       def handle_audio(base64_or_binary)
         audio = decode_audio(base64_or_binary)
+        Rails.logger.info "[Handler] handle_audio called, audio size: #{audio.bytesize}, state: #{@session.current_state}"
 
         if @session.state_machine.idle?
           @session.state_machine.trigger(:voice_started)
+          Rails.logger.info "[Handler] Triggered voice_started, new state: #{@session.current_state}"
         end
 
         @pipeline.process_audio_chunk(audio)
       end
 
       def finalize_speech
+        Rails.logger.info "[Handler] finalize_speech called, state: #{@session.current_state}"
         @pipeline.finalize_speech
       end
 

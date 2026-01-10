@@ -27,6 +27,18 @@ export function useVoiceChannel({ language, onEvent }) {
 
           const { event, ...payload } = data
 
+          if (event === 'audio_chunk' && payload.audio) {
+            // Decode base64 audio to ArrayBuffer
+            const binary = atob(payload.audio)
+            const bytes = new Uint8Array(binary.length)
+            for (let i = 0; i < binary.length; i++) {
+              bytes[i] = binary.charCodeAt(i)
+            }
+            console.log('[WS] Received audio chunk:', bytes.length, 'bytes')
+            setAudioQueue(prev => [...prev, bytes.buffer])
+            return
+          }
+
           if (event === 'session_ready') {
             console.log('[WS] Session ready:', payload)
             setState(payload.state)

@@ -26,19 +26,33 @@ module StsVoice
       end
 
       def process_audio_chunk(chunk)
-        return unless state_machine.listening?
+        Rails.logger.info "[Orchestrator] process_audio_chunk, state: #{state_machine.state}, chunk size: #{chunk.bytesize}"
+        unless state_machine.listening?
+          Rails.logger.warn "[Orchestrator] Ignoring chunk - not listening (state: #{state_machine.state})"
+          return
+        end
 
         @stt_handle ||= @stt.start_stream(language: session.language)
         @stt.push_audio(@stt_handle, chunk)
+        Rails.logger.info "[Orchestrator] Pushed audio chunk to STT"
       end
 
       def finalize_speech
-        return unless @stt_handle
+        Rails.logger.info "[Orchestrator] finalize_speech called, stt_handle: #{@stt_handle.present?}"
+        unless @stt_handle
+          Rails.logger.warn "[Orchestrator] No STT handle, returning early"
+          return
+        end
 
+        Rails.logger.info "[Orchestrator] Calling STT finalize..."
         transcript = @stt.finalize(@stt_handle)
         @stt_handle = nil
 
-        return if transcript.strip.empty?
+        Rails.logger.info "[Orchestrator] Transcript: '#{transcript}'"
+        if transcript.strip.empty?
+          Rails.logger.warn "[Orchestrator] Empty transcript, returning"
+          return
+        end
 
         broadcaster.call(:user_message, { text: transcript })
         session.add_message(role: :user, content: transcript)
