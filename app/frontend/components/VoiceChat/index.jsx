@@ -1,0 +1,80 @@
+import { useState, useCallback } from 'react'
+import { useVoiceChannel } from '../../hooks/useVoiceChannel'
+import { useVAD } from '../../hooks/useVAD'
+import AudioPlayer from './AudioPlayer'
+import AudioRecorder from './AudioRecorder'
+import StatusIndicator from './StatusIndicator'
+import TranscriptLog from './TranscriptLog'
+
+export default function VoiceChat({ language = 'ru' }) {
+  const [messages, setMessages] = useState([])
+  const [partialText, setPartialText] = useState('')
+  const [isThinking, setIsThinking] = useState(false)
+
+  const handleEvent = useCallback((event, payload) => {
+    switch (event) {
+      case 'transcript_partial':
+        setPartialText(payload.text)
+        break
+
+      case 'user_message':
+        setMessages(prev => [...prev, { role: 'user', text: payload.text }])
+        setPartialText('')
+        setIsThinking(true)
+        break
+
+      case 'assistant_message':
+        setMessages(prev => [...prev, { role: 'assistant', text: payload.text }])
+        setIsThinking(false)
+        break
+
+      case 'generation_stopped':
+        setIsThinking(false)
+        break
+    }
+  }, [])
+
+  const { state, sendAudio, endSpeech, stopGeneration, audioQueue } = useVoiceChannel({
+    language,
+    onEvent: handleEvent
+  })
+
+  const { isRecording, startRecording, stopRecording } = useVAD({
+    onSpeechStart: () => {},
+    onAudioChunk: sendAudio,
+    onSpeechEnd: endSpeech
+  })
+
+  const handleBargeIn = useCallback(() => {
+    stopGeneration()
+    startRecording()
+  }, [stopGeneration, startRecording])
+
+  return (
+    <div className="flex flex-col h-screen max-w-2xl mx-auto p-4">
+      <StatusIndicator state={state} isRecording={isRecording} />
+
+      <TranscriptLog
+        messages={messages}
+        partialText={partialText}
+        isThinking={isThinking}
+        className="flex-1 overflow-y-auto"
+      />
+
+      <AudioPlayer
+        audioQueue={audioQueue}
+        state={state}
+        onPlaybackStart={() => {}}
+        onPlaybackEnd={() => {}}
+      />
+
+      <AudioRecorder
+        state={state}
+        isRecording={isRecording}
+        onStart={startRecording}
+        onStop={stopRecording}
+        onBargeIn={handleBargeIn}
+      />
+    </div>
+  )
+}
