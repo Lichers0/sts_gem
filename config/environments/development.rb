@@ -67,6 +67,16 @@ Rails.application.configure do
   # Uncomment if you wish to allow Action Cable access from any origin.
   # config.action_cable.disable_request_forgery_protection = true
 
+  # Suppress noisy ActionCable logs for audio_chunk
+  config.action_cable.logger = ActiveSupport::TaggedLogging.new(
+    ActiveSupport::Logger.new($stdout).tap do |logger|
+      logger.formatter = proc do |severity, time, progname, msg|
+        next nil if msg.to_s.include?("audio_chunk")
+        "[ActionCable] #{msg}\n"
+      end
+    end
+  )
+
   # Raise error when a before_action's only/except options reference missing actions.
   config.action_controller.raise_on_missing_callback_actions = true
 
