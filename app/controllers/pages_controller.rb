@@ -4,4 +4,8 @@ class PagesController < ApplicationController
       message: 'Rails 8 + Vite + Inertia + React + Tailwind'
     }
   end
+
+  def voice
+    render inertia: 'Voice'
+  end
 end
