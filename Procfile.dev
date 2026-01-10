@@ -1,0 +1,2 @@
+vite: npx vite --config vite.config.ts
+web: bin/rails s
