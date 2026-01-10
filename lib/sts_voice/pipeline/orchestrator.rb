@@ -1,0 +1,134 @@
+# lib/sts_voice/pipeline/orchestrator.rb
+module StsVoice
+  module Pipeline
+    class Orchestrator
+      attr_reader :session, :state_machine, :broadcaster, :current_response
+
+      def initialize(session:, broadcaster:)
+        @session = session
+        @state_machine = session.state_machine
+        @broadcaster = broadcaster
+        @cancelled = false
+        @current_response = ""
+        @sentences = []
+
+        @stt = StsVoice.config.stt_provider.new
+        @llm = StsVoice.config.llm_provider.new
+        @tts = StsVoice.config.tts_provider.new
+
+        @barge_in_handler = BargeInHandler.new(
+          session: session,
+          orchestrator: self,
+          broadcaster: broadcaster
+        )
+
+        setup_callbacks
+      end
+
+      def process_audio_chunk(chunk)
+        return unless state_machine.listening?
+
+        @stt_handle ||= @stt.start_stream(language: session.language)
+        @stt.push_audio(@stt_handle, chunk)
+      end
+
+      def finalize_speech
+        return unless @stt_handle
+
+        transcript = @stt.finalize(@stt_handle)
+        @stt_handle = nil
+
+        return if transcript.strip.empty?
+
+        broadcaster.call(:user_message, { text: transcript })
+        session.add_message(role: :user, content: transcript)
+
+        state_machine.trigger(:end_of_speech)
+        generate_response
+      end
+
+      def barge_in!
+        @barge_in_handler.interrupt!
+      end
+
+      def cancel_all!
+        @cancelled = true
+        @tts.cancel!
+      end
+
+      private
+
+      def setup_callbacks
+        @stt.on_partial do |text|
+          broadcaster.call(:transcript_partial, { text: text })
+        end
+      end
+
+      def generate_response
+        @cancelled = false
+        @current_response = ""
+        @sentences = []
+
+        collect_full_response
+
+        session.add_message(role: :assistant, content: @current_response)
+        broadcaster.call(:assistant_message, { text: @current_response })
+
+        speak_response
+
+        state_machine.trigger(:audio_ended) unless @cancelled
+      end
+
+      def collect_full_response
+        sentence_buffer = ""
+
+        messages = build_messages_with_context
+
+        @llm.stream_completion(
+          messages: messages,
+          on_chunk: ->(chunk) {
+            return if @cancelled
+
+            @current_response += chunk
+            sentence_buffer += chunk
+
+            while sentence_buffer =~ /(?<=[.!?])\s+/
+              parts = sentence_buffer.split(/(?<=[.!?])\s+/, 2)
+              sentence = parts[0]
+              sentence_buffer = parts[1] || ""
+              @sentences << sentence.strip unless sentence.strip.empty?
+            end
+          }
+        )
+
+        @sentences << sentence_buffer.strip unless sentence_buffer.strip.empty?
+      end
+
+      def build_messages_with_context
+        messages = session.messages.dup
+        context_msg = @barge_in_handler.build_context_message
+        messages << context_msg if context_msg
+        messages
+      end
+
+      def speak_response
+        return if @sentences.empty?
+
+        state_machine.trigger(:first_audio)
+
+        @sentences.each do |sentence|
+          break if @cancelled
+
+          @tts.synthesize(
+            text: sentence,
+            voice: session.voice,
+            language: session.language
+          ).each do |audio_chunk|
+            break if @cancelled
+            broadcaster.call(:audio_chunk, audio_chunk)
+          end
+        end
+      end
+    end
+  end
+end
