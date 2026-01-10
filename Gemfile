@@ -42,6 +42,11 @@ group :development, :test do
 
   # Omakase Ruby styling [https://github.com/rails/rubocop-rails-omakase/]
   gem "rubocop-rails-omakase", require: false
+
+  # Testing
+  gem "rspec-rails", "~> 7.0"
+  gem "factory_bot_rails", "~> 6.4"
+  gem "webmock", "~> 3.23"        # Mock HTTP requests
 end
 
 group :development do
@@ -51,3 +56,8 @@ end
 
 gem "vite_rails", "~> 3.0"
 gem "inertia_rails", "~> 3.16"
+
+# Voice AI dependencies
+gem "concurrent-ruby", "~> 1.2"  # Thread-safe operations
+gem "faraday", "~> 2.9"          # HTTP client for APIs
+gem "faraday-multipart", "~> 1.0" # Multipart uploads for Whisper
