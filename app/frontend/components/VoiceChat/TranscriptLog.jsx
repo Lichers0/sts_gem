@@ -1,9 +1,17 @@
+import { useEffect, useRef } from 'react'
+
 export default function TranscriptLog({
   messages,
   partialText,
   isThinking,
   className
 }) {
+  const scrollRef = useRef(null)
+
+  useEffect(() => {
+    scrollRef.current?.scrollIntoView({ behavior: 'smooth' })
+  }, [messages, partialText, isThinking])
+
   return (
     <div className={className}>
       {messages.map((msg, i) => (
@@ -40,6 +48,8 @@ export default function TranscriptLog({
           </span>
         </div>
       )}
+
+      <div ref={scrollRef} />
     </div>
   )
 }

@@ -11,6 +11,7 @@ export default function VoiceChat({ language = 'ru' }) {
   const [messages, setMessages] = useState([])
   const [partialText, setPartialText] = useState('')
   const [isThinking, setIsThinking] = useState(false)
+  const [isPlaying, setIsPlaying] = useState(false)
 
   const handleEvent = useCallback((event, payload) => {
     console.log('[VoiceChat] Event:', event, payload)
@@ -80,7 +81,7 @@ export default function VoiceChat({ language = 'ru' }) {
         vadError={vadError}
       />
 
-      <StatusIndicator state={state} isRecording={isRecording} />
+      <StatusIndicator state={state} isRecording={isRecording} isPlaying={isPlaying} />
 
       <TranscriptLog
         messages={messages}
@@ -92,8 +93,8 @@ export default function VoiceChat({ language = 'ru' }) {
       <AudioPlayer
         audioQueue={audioQueue}
         state={state}
-        onPlaybackStart={() => {}}
-        onPlaybackEnd={() => {}}
+        onPlaybackStart={() => setIsPlaying(true)}
+        onPlaybackEnd={() => setIsPlaying(false)}
       />
 
       <AudioRecorder

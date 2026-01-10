@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { useAudioPlayer } from '../../hooks/useAudioPlayer'
 
 export default function AudioPlayer({
@@ -12,8 +12,18 @@ export default function AudioPlayer({
     onPlaybackEnd
   })
 
+  const processedCountRef = useRef(0)
+
   useEffect(() => {
-    audioQueue.forEach(chunk => enqueue(chunk))
+    // Reset counter if queue was cleared (e.g., barge-in)
+    if (audioQueue.length < processedCountRef.current) {
+      processedCountRef.current = 0
+    }
+
+    // Only enqueue new chunks that haven't been processed yet
+    const newChunks = audioQueue.slice(processedCountRef.current)
+    newChunks.forEach(chunk => enqueue(chunk))
+    processedCountRef.current = audioQueue.length
   }, [audioQueue, enqueue])
 
   useEffect(() => {
@@ -22,20 +32,5 @@ export default function AudioPlayer({
     }
   }, [state, isPlaying, stop])
 
-  if (!isPlaying) return null
-
-  return (
-    <div className="flex items-center justify-center gap-1 py-2">
-      {[...Array(5)].map((_, i) => (
-        <div
-          key={i}
-          className="w-1 bg-blue-500 rounded animate-pulse"
-          style={{
-            height: `${12 + Math.random() * 12}px`,
-            animationDelay: `${i * 0.1}s`
-          }}
-        />
-      ))}
-    </div>
-  )
+  return null
 }
