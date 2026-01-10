@@ -2,15 +2,18 @@
   "private": true,
   "type": "module",
   "devDependencies": {
+    "@types/rails__actioncable": "^8.0.3",
     "vite": "^5.4.0",
     "vite-plugin-ruby": "^5.0.0"
   },
   "dependencies": {
     "@inertiajs/react": "^2.3.8",
+    "@rails/actioncable": "^8.1.200",
     "@tailwindcss/vite": "^4.1.18",
     "@vitejs/plugin-react": "^5.1.2",
     "react": "^19.2.3",
     "react-dom": "^19.2.3",
-    "tailwindcss": "^4.1.18"
+    "tailwindcss": "^4.1.18",
+    "zustand": "^5.0.9"
   }
 }
