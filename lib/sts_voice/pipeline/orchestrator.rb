@@ -125,22 +125,39 @@ module StsVoice
         messages
       end
 
+      MIN_TTS_WORDS = 6
+
       def speak_response
         return if @sentences.empty?
 
         state_machine.trigger(:first_audio)
 
-        @sentences.each do |sentence|
+        buffer = []
+        word_count = 0
+
+        @sentences.each_with_index do |sentence, idx|
           break if @cancelled
 
-          @tts.synthesize(
-            text: sentence,
-            voice: session.voice,
-            language: session.language
-          ).each do |audio_chunk|
-            break if @cancelled
-            broadcaster.call(:audio_chunk, audio_chunk)
+          buffer << sentence
+          word_count += sentence.split.size
+          is_last = (idx == @sentences.size - 1)
+
+          if word_count >= MIN_TTS_WORDS || is_last
+            speak_chunk(buffer.join(" "))
+            buffer = []
+            word_count = 0
           end
+        end
+      end
+
+      def speak_chunk(text)
+        @tts.synthesize(
+          text: text,
+          voice: session.voice,
+          language: session.language
+        ).each do |audio_chunk|
+          break if @cancelled
+          broadcaster.call(:audio_chunk, audio_chunk)
         end
       end
     end
