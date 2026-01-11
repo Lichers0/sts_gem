@@ -7,7 +7,7 @@ module StsVoice
       TRANSITIONS = {
         idle:       { voice_started: :listening },
         listening:  { end_of_speech: :processing, silence_timeout: :idle, error: :idle },
-        processing: { first_audio: :speaking, error: :idle },
+        processing: { first_audio: :speaking, barge_in: :listening, error: :idle },
         speaking:   { audio_ended: :idle, barge_in: :listening, error: :idle }
       }.freeze
 

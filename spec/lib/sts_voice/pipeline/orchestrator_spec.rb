@@ -32,6 +32,8 @@ RSpec.describe StsVoice::Pipeline::Orchestrator do
 
     allow(tts).to receive(:synthesize).and_return(["audio_data"].each)
     allow(tts).to receive(:cancel!)
+
+    allow(llm).to receive(:cancel!)
   end
 
   subject(:orchestrator) { described_class.new(session: session, broadcaster: broadcaster) }
@@ -47,12 +49,18 @@ RSpec.describe StsVoice::Pipeline::Orchestrator do
       orchestrator.process_audio_chunk("audio_data")
     end
 
-    it "ignores audio when not listening" do
+    it "triggers interrupt when audio during processing" do
       session.state_machine.trigger(:end_of_speech)
+      expect(session.state_machine.state).to eq(:processing)
 
-      # Should not raise and not call push_audio again
-      expect(stt).not_to receive(:push_audio)
-      orchestrator.process_audio_chunk("audio_data")
+      # Audio during processing should trigger interrupt and start new STT stream
+      expect(stt).to receive(:start_stream).and_return(stt_handle)
+      expect(stt).to receive(:push_audio).with(stt_handle, "new_audio")
+
+      orchestrator.process_audio_chunk("new_audio")
+
+      # State should transition to listening via barge_in
+      expect(session.state_machine.state).to eq(:listening)
     end
   end
 

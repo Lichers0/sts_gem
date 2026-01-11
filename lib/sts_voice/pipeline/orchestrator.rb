@@ -11,6 +11,8 @@ module StsVoice
         @cancelled = false
         @current_response = ""
         @sentences = []
+        @pending_transcript = nil
+        @interrupted_during_processing = false
 
         @stt = StsVoice.config.stt_provider.new
         @llm = StsVoice.config.llm_provider.new
@@ -27,14 +29,16 @@ module StsVoice
 
       def process_audio_chunk(chunk)
         Rails.logger.info "[Orchestrator] process_audio_chunk, state: #{state_machine.state}, chunk size: #{chunk.bytesize}"
-        unless state_machine.listening?
-          Rails.logger.warn "[Orchestrator] Ignoring chunk - not listening (state: #{state_machine.state})"
-          return
-        end
 
-        @stt_handle ||= @stt.start_stream(language: session.language)
-        @stt.push_audio(@stt_handle, chunk)
-        Rails.logger.info "[Orchestrator] Pushed audio chunk to STT"
+        if state_machine.listening?
+          @stt_handle ||= @stt.start_stream(language: session.language)
+          @stt.push_audio(@stt_handle, chunk)
+          Rails.logger.info "[Orchestrator] Pushed audio chunk to STT"
+        elsif state_machine.processing? || state_machine.speaking?
+          handle_interrupt_audio(chunk)
+        else
+          Rails.logger.warn "[Orchestrator] Ignoring chunk - unexpected state (state: #{state_machine.state})"
+        end
       end
 
       def finalize_speech
@@ -54,6 +58,13 @@ module StsVoice
           return
         end
 
+        # Check if we need to merge with pending transcript
+        if @pending_transcript.present?
+          transcript = "#{@pending_transcript} #{transcript}"
+          @pending_transcript = nil
+          Rails.logger.info "[Orchestrator] Merged with pending, final: '#{transcript}'"
+        end
+
         broadcaster.call(:user_message, { text: transcript })
         session.add_message(role: :user, content: transcript)
 
@@ -65,12 +76,52 @@ module StsVoice
         @barge_in_handler.interrupt!
       end
 
+      def interrupt_for_new_question!
+        Rails.logger.info "[Orchestrator] interrupt_for_new_question!, state: #{state_machine.state}"
+
+        if state_machine.processing?
+          # Save pending transcript to merge with new question
+          last_user_msg = session.last_user_message
+          if last_user_msg
+            @pending_transcript = last_user_msg[:content]
+            # Remove the pending message from history (will be re-added merged)
+            session.remove_last_user_message!
+            Rails.logger.info "[Orchestrator] Saved pending transcript: '#{@pending_transcript}'"
+          end
+          @interrupted_during_processing = true
+        end
+
+        cancel_all!
+        @llm.cancel!
+        state_machine.trigger(:barge_in)
+
+        broadcaster.call(:generation_stopped, {
+          interrupted: true,
+          during_processing: @interrupted_during_processing
+        })
+
+        @interrupted_during_processing = false
+      end
+
       def cancel_all!
         @cancelled = true
         @tts.cancel!
       end
 
       private
+
+      def handle_interrupt_audio(chunk)
+        Rails.logger.info "[Orchestrator] handle_interrupt_audio during #{state_machine.state}"
+
+        # First chunk triggers interrupt
+        unless @stt_handle
+          interrupt_for_new_question!
+          @stt_handle = @stt.start_stream(language: session.language)
+        end
+
+        @stt.push_audio(@stt_handle, chunk)
+        Rails.logger.info "[Orchestrator] Pushed interrupt audio chunk to STT"
+      end
 
       def setup_callbacks
         @stt.on_partial do |text|

@@ -48,6 +48,11 @@ export function useVoiceChannel({ language, onEvent }) {
             setState(payload.state)
           }
 
+          if (event === 'generation_stopped') {
+            console.log('[WS] Generation stopped, clearing audio queue')
+            setAudioQueue([])
+          }
+
           if (event === 'error') {
             console.error('[WS] Error:', payload)
             setLastError(payload.message || 'Unknown error')
@@ -104,6 +109,11 @@ export function useVoiceChannel({ language, onEvent }) {
     setAudioQueue([])
   }, [])
 
+  const clearAudioQueue = useCallback(() => {
+    console.log('[WS] Clearing audio queue')
+    setAudioQueue([])
+  }, [])
+
   const setLanguage = useCallback((lang) => {
     channelRef.current?.perform('set_language', { language: lang })
   }, [])
@@ -129,6 +139,7 @@ export function useVoiceChannel({ language, onEvent }) {
     sendAudio,
     endSpeech,
     stopGeneration,
+    clearAudioQueue,
     setLanguage,
     consumeAudio,
     resetChunkCounter

@@ -37,9 +37,12 @@ module StsVoice
         audio = decode_audio(base64_or_binary)
         Rails.logger.info "[Handler] handle_audio called, audio size: #{audio.bytesize}, state: #{@session.current_state}"
 
-        if @session.state_machine.idle?
+        case @session.current_state
+        when :idle
           @session.state_machine.trigger(:voice_started)
           Rails.logger.info "[Handler] Triggered voice_started, new state: #{@session.current_state}"
+        when :processing, :speaking
+          Rails.logger.info "[Handler] Audio during #{@session.current_state} - will trigger interrupt"
         end
 
         @pipeline.process_audio_chunk(audio)

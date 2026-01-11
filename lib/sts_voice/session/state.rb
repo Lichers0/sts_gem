@@ -46,6 +46,11 @@ module StsVoice
         @messages.reverse.find { |m| m[:role] == :assistant }
       end
 
+      def remove_last_user_message!
+        idx = @messages.rindex { |m| m[:role] == :user }
+        @messages.delete_at(idx) if idx
+      end
+
       def clear_messages!
         @messages = []
       end
