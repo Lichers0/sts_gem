@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react'
+import { useState, useCallback } from 'react'
 import { useVoiceChannel } from '../../hooks/useVoiceChannel'
 import { useVAD } from '../../hooks/useVAD'
 import AudioPlayer from './AudioPlayer'
@@ -22,20 +22,7 @@ export default function VoiceChat({ language = 'ru' }) {
         break
 
       case 'user_message':
-        // If interrupted during processing, message may be merged
-        if (payload.merged) {
-          // Update last user message instead of adding new
-          setMessages(prev => {
-            const newMessages = [...prev]
-            const lastUserIdx = newMessages.findLastIndex(m => m.role === 'user')
-            if (lastUserIdx >= 0) {
-              newMessages[lastUserIdx] = { role: 'user', text: payload.text }
-            }
-            return newMessages
-          })
-        } else {
-          setMessages(prev => [...prev, { role: 'user', text: payload.text }])
-        }
+        setMessages(prev => [...prev, { role: 'user', text: payload.text }])
         setPartialText('')
         setIsThinking(true)
         break

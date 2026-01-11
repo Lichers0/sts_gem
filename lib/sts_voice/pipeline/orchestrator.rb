@@ -11,8 +11,6 @@ module StsVoice
         @cancelled = false
         @current_response = ""
         @sentences = []
-        @pending_transcript = nil
-        @interrupted_during_processing = false
 
         @stt = StsVoice.config.stt_provider.new
         @llm = StsVoice.config.llm_provider.new
@@ -58,13 +56,6 @@ module StsVoice
           return
         end
 
-        # Check if we need to merge with pending transcript
-        if @pending_transcript.present?
-          transcript = "#{@pending_transcript} #{transcript}"
-          @pending_transcript = nil
-          Rails.logger.info "[Orchestrator] Merged with pending, final: '#{transcript}'"
-        end
-
         broadcaster.call(:user_message, { text: transcript })
         session.add_message(role: :user, content: transcript)
 
@@ -79,17 +70,7 @@ module StsVoice
       def interrupt_for_new_question!
         Rails.logger.info "[Orchestrator] interrupt_for_new_question!, state: #{state_machine.state}"
 
-        if state_machine.processing?
-          # Save pending transcript to merge with new question
-          last_user_msg = session.last_user_message
-          if last_user_msg
-            @pending_transcript = last_user_msg[:content]
-            # Remove the pending message from history (will be re-added merged)
-            session.remove_last_user_message!
-            Rails.logger.info "[Orchestrator] Saved pending transcript: '#{@pending_transcript}'"
-          end
-          @interrupted_during_processing = true
-        end
+        was_processing = state_machine.processing?
 
         cancel_all!
         @llm.cancel!
@@ -97,10 +78,8 @@ module StsVoice
 
         broadcaster.call(:generation_stopped, {
           interrupted: true,
-          during_processing: @interrupted_during_processing
+          during_processing: was_processing
         })
-
-        @interrupted_during_processing = false
       end
 
       def cancel_all!
