@@ -15,7 +15,15 @@ export default function AudioPlayer({
   const processedCountRef = useRef(0)
 
   useEffect(() => {
-    // Reset counter if queue was cleared (e.g., barge-in)
+    // Queue was cleared (e.g., barge-in) - stop playback immediately
+    if (audioQueue.length === 0 && processedCountRef.current > 0) {
+      console.log('[AudioPlayer] Queue cleared, stopping playback')
+      stop()
+      processedCountRef.current = 0
+      return
+    }
+
+    // Reset counter if queue was cleared
     if (audioQueue.length < processedCountRef.current) {
       processedCountRef.current = 0
     }
@@ -24,13 +32,7 @@ export default function AudioPlayer({
     const newChunks = audioQueue.slice(processedCountRef.current)
     newChunks.forEach(chunk => enqueue(chunk))
     processedCountRef.current = audioQueue.length
-  }, [audioQueue, enqueue])
-
-  useEffect(() => {
-    if (state === 'listening' && isPlaying) {
-      stop()
-    }
-  }, [state, isPlaying, stop])
+  }, [audioQueue, enqueue, stop])
 
   return null
 }

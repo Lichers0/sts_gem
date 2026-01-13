@@ -11,6 +11,8 @@ module StsVoice
         @cancelled = false
         @current_response = ""
         @sentences = []
+        @generation_thread = nil
+        @mutex = Mutex.new
 
         @stt = StsVoice.config.stt_provider.new
         @llm = StsVoice.config.llm_provider.new
@@ -60,7 +62,15 @@ module StsVoice
         session.add_message(role: :user, content: transcript)
 
         state_machine.trigger(:end_of_speech)
-        generate_response
+
+        # Run generation in background thread to allow interrupt handling
+        @generation_thread = Thread.new do
+          generate_response
+        rescue => e
+          Rails.logger.error "[Orchestrator] Generation error: #{e.message}"
+          Rails.logger.error e.backtrace.join("\n")
+          state_machine.trigger(:error)
+        end
       end
 
       def barge_in!
@@ -73,7 +83,6 @@ module StsVoice
         was_processing = state_machine.processing?
 
         cancel_all!
-        @llm.cancel!
         state_machine.trigger(:barge_in)
 
         broadcaster.call(:generation_stopped, {
@@ -84,6 +93,7 @@ module StsVoice
 
       def cancel_all!
         @cancelled = true
+        @llm.cancel!
         @tts.cancel!
       end
 
@@ -158,6 +168,7 @@ module StsVoice
       MIN_TTS_WORDS = 6
 
       def speak_response
+        Rails.logger.info "[Orchestrator] speak_response called, sentences: #{@sentences.inspect}"
         return if @sentences.empty?
 
         state_machine.trigger(:first_audio)
@@ -181,12 +192,14 @@ module StsVoice
       end
 
       def speak_chunk(text)
+        Rails.logger.info "[Orchestrator] speak_chunk called with: #{text.inspect}"
         @tts.synthesize(
           text: text,
           voice: session.voice,
           language: session.language
         ).each do |audio_chunk|
           break if @cancelled
+          Rails.logger.info "[Orchestrator] Broadcasting audio_chunk, size: #{audio_chunk.bytesize}"
           broadcaster.call(:audio_chunk, audio_chunk)
         end
       end

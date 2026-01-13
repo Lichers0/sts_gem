@@ -2,6 +2,11 @@
 require "rails_helper"
 
 RSpec.describe StsVoice::Pipeline::Orchestrator do
+  def wait_for_generation(orchestrator, timeout: 5)
+    thread = orchestrator.instance_variable_get(:@generation_thread)
+    thread&.join(timeout)
+  end
+
   let(:session) { StsVoice::Session::State.new(id: "test", language: "en") }
   let(:events) { [] }
   let(:broadcaster) { ->(event, payload) { events << [event, payload] } }
@@ -72,6 +77,7 @@ RSpec.describe StsVoice::Pipeline::Orchestrator do
 
     it "broadcasts user_message with transcript" do
       orchestrator.finalize_speech
+      wait_for_generation(orchestrator)
 
       user_message = events.find { |e, _| e == :user_message }
       expect(user_message).to be_present
@@ -80,6 +86,7 @@ RSpec.describe StsVoice::Pipeline::Orchestrator do
 
     it "broadcasts assistant_message" do
       orchestrator.finalize_speech
+      wait_for_generation(orchestrator)
 
       assistant_message = events.find { |e, _| e == :assistant_message }
       expect(assistant_message).to be_present
@@ -88,6 +95,7 @@ RSpec.describe StsVoice::Pipeline::Orchestrator do
 
     it "adds messages to session" do
       orchestrator.finalize_speech
+      wait_for_generation(orchestrator)
 
       expect(session.messages.size).to eq(2)
       expect(session.messages[0][:role]).to eq(:user)

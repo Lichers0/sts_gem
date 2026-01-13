@@ -1,14 +1,12 @@
 export default function AudioRecorder({
-  state,
   isRecording,
+  isPlaying,
   onStart,
   onStop,
   onBargeIn
 }) {
-  const isSpeaking = state === 'speaking'
-
   const handleClick = () => {
-    if (isSpeaking) {
+    if (isPlaying) {
       onBargeIn()
     } else if (isRecording) {
       onStop()
@@ -24,14 +22,14 @@ export default function AudioRecorder({
         className={`w-16 h-16 rounded-full flex items-center justify-center transition-all ${
           isRecording
             ? 'bg-red-500 hover:bg-red-600'
-            : isSpeaking
+            : isPlaying
               ? 'bg-orange-500 hover:bg-orange-600'
               : 'bg-blue-500 hover:bg-blue-600'
         }`}
       >
         {isRecording ? (
           <StopIcon />
-        ) : isSpeaking ? (
+        ) : isPlaying ? (
           <InterruptIcon />
         ) : (
           <MicIcon />

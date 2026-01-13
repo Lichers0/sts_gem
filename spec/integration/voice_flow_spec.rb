@@ -35,6 +35,9 @@ RSpec.describe "Voice conversation flow", type: :request do
       handler.handle_audio("audio_chunk")
       handler.finalize_speech
 
+      # Wait for async generation to complete
+      handler.pipeline.instance_variable_get(:@generation_thread)&.join(5)
+
       # Verify events
       expect(events).to include([:user_message, { text: "Hello" }])
       expect(events).to include([:assistant_message, { text: "Hi there!" }])

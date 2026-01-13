@@ -21,11 +21,13 @@ export function useVAD({ onSpeechStart, onAudioChunk, onSpeechEnd }) {
   const speechStartTimeRef = useRef(null)
   const silenceStartTimeRef = useRef(null)
   const isSpeakingRef = useRef(false)
+  const speechEndedRef = useRef(false)  // Block chunks after end_of_speech
 
   const startRecording = useCallback(async () => {
     if (isRecording) return
 
     setError(null)
+    speechEndedRef.current = false  // Reset on new recording
 
     try {
       console.log('[VAD] Requesting microphone access...')
@@ -57,20 +59,23 @@ export function useVAD({ onSpeechStart, onAudioChunk, onSpeechEnd }) {
 
         audioBuffer.push(...inputData)
 
-        // Send chunks periodically
+        // Send chunks periodically (but not after speech ended)
         const samplesPerChunk = VAD_CONFIG.sampleRate * VAD_CONFIG.chunkDuration / 1000
         if (audioBuffer.length >= samplesPerChunk) {
           const chunk = new Float32Array(audioBuffer.splice(0, samplesPerChunk))
           chunkCount++
-          console.log(`[VAD] Sending chunk #${chunkCount}, amplitude: ${amplitude.toFixed(4)}`)
-          onAudioChunk?.(floatTo16BitPCM(chunk))
+          if (!speechEndedRef.current) {
+            console.log(`[VAD] Sending chunk #${chunkCount}, amplitude: ${amplitude.toFixed(4)}`)
+            onAudioChunk?.(floatTo16BitPCM(chunk))
+          }
         }
 
         // Simple VAD based on amplitude
         if (amplitude > VAD_CONFIG.silenceThreshold) {
           if (!speechStartTimeRef.current) {
             speechStartTimeRef.current = Date.now()
-            console.log('[VAD] Speech started (tentative)')
+            speechEndedRef.current = false  // Allow sending chunks immediately
+            console.log('[VAD] Speech started (tentative), resetting speechEnded')
           }
 
           if (!isSpeakingRef.current && Date.now() - speechStartTimeRef.current > VAD_CONFIG.minSpeechDuration) {
@@ -93,6 +98,7 @@ export function useVAD({ onSpeechStart, onAudioChunk, onSpeechEnd }) {
               setIsSpeaking(false)
               speechStartTimeRef.current = null
               silenceStartTimeRef.current = null
+              speechEndedRef.current = true  // Block further chunks
               console.log('[VAD] Speech ended, triggering end_of_speech')
               onSpeechEnd?.()
             }
@@ -123,6 +129,7 @@ export function useVAD({ onSpeechStart, onAudioChunk, onSpeechEnd }) {
     isSpeakingRef.current = false
     speechStartTimeRef.current = null
     silenceStartTimeRef.current = null
+    speechEndedRef.current = false
   }, [])
 
   useEffect(() => {

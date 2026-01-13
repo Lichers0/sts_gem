@@ -99,8 +99,8 @@ export default function VoiceChat({ language = 'ru' }) {
       />
 
       <AudioRecorder
-        state={state}
         isRecording={isRecording}
+        isPlaying={isPlaying}
         onStart={startRecording}
         onStop={stopRecording}
         onBargeIn={handleBargeIn}
