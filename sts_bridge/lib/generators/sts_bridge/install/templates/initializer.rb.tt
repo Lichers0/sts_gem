@@ -1,0 +1,27 @@
+# frozen_string_literal: true
+
+StsBridge.configure do |config|
+  # OpenAI API key (required)
+  config.openai_api_key = ENV["OPENAI_API_KEY"]
+
+  # STT model: gpt-4o-mini-transcribe (recommended), whisper-1, gpt-4o-transcribe
+  config.whisper_model = "gpt-4o-mini-transcribe"
+
+  # LLM model for voice_to_text and voice_to_voice modes
+  config.chat_model = "gpt-4o-mini"
+
+  # TTS model: tts-1 (fast), tts-1-hd (quality)
+  config.tts_model = "tts-1"
+
+  # Default voice: alloy, ash, coral, echo, fable, onyx, nova, sage, shimmer
+  config.default_voice = "nova"
+
+  # Default language
+  config.default_language = "ru"
+
+  # System prompt for LLM
+  # config.system_prompt = "You are a helpful voice assistant."
+
+  # Max messages in context
+  config.max_context_messages = 20
+end

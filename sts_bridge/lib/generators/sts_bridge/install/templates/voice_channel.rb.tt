@@ -1,0 +1,34 @@
+# frozen_string_literal: true
+
+class BridgeChannel < ApplicationCable::Channel
+  def subscribed
+    mode = params[:mode]&.to_sym || :voice_to_voice
+
+    @bridge = StsBridge::Channel.new(
+      mode: mode,
+      on_transcript: ->(text) { transmit(event: "transcript", text: text) },
+      on_response: ->(text) { transmit(event: "response", text: text) },
+      on_audio: ->(chunk) { transmit(event: "audio", data: Base64.strict_encode64(chunk)) },
+      on_partial: ->(text) { transmit(event: "partial", text: text) }
+    )
+
+    transmit(event: "ready", mode: mode.to_s)
+  end
+
+  def receive(data)
+    case data["type"]
+    when "audio"
+      @bridge.push_audio(data["data"])
+    when "end"
+      @bridge.finalize
+    when "speak"
+      @bridge.speak(data["text"])
+    when "stop"
+      @bridge.stop
+    end
+  end
+
+  def unsubscribed
+    @bridge&.disconnect
+  end
+end
