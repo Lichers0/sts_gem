@@ -11,6 +11,13 @@ require_relative "sts_bridge/providers/openai/stt"
 require_relative "sts_bridge/providers/openai/llm"
 require_relative "sts_bridge/providers/openai/tts"
 
+require_relative "sts_bridge/pipeline/base"
+require_relative "sts_bridge/pipeline/transcribe_only"
+require_relative "sts_bridge/pipeline/voice_to_text"
+require_relative "sts_bridge/pipeline/voice_to_voice"
+require_relative "sts_bridge/pipeline/speak_only"
+require_relative "sts_bridge/channel"
+
 module StsBridge
   class << self
     def configure
