@@ -2,6 +2,7 @@ PATH
   remote: .
   specs:
     sts_bridge (0.1.0)
+      concurrent-ruby (~> 1.2)
       faraday (~> 2.0)
       faraday-multipart (~> 1.0)
       rails (>= 7.0)

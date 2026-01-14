@@ -1,34 +1,37 @@
 # frozen_string_literal: true
 
-class BridgeChannel < ApplicationCable::Channel
-  def subscribed
-    mode = params[:mode]&.to_sym || :voice_to_voice
+# Voice channel for real-time voice processing
+# Inherits from StsBridge::Rails::VoiceChannel for full functionality
+#
+# Available methods to override:
+#   session_id        - customize session ID extraction
+#   language          - customize language
+#   stt_provider      - customize STT provider
+#   llm_provider      - customize LLM provider
+#   tts_provider      - customize TTS provider
+#   barge_in_enabled? - enable/disable barge-in
+#   orchestrator_options - customize orchestrator options
+#
+# Available actions from client:
+#   audio_chunk(data)    - send audio data { audio: base64 }
+#   end_of_speech        - signal end of speech
+#   stop_generation      - interrupt/barge-in
+#   set_language(data)   - change language { language: 'en' }
+#   speak(data)          - speak text { text: 'Hello' }
+#   generate(data)       - generate from prompt { prompt: 'Tell me...' }
+#
+class VoiceChannel < StsBridge::Rails::VoiceChannel
+  # Uncomment and customize as needed:
 
-    @bridge = StsBridge::Channel.new(
-      mode: mode,
-      on_transcript: ->(text) { transmit(event: "transcript", text: text) },
-      on_response: ->(text) { transmit(event: "response", text: text) },
-      on_audio: ->(chunk) { transmit(event: "audio", data: Base64.strict_encode64(chunk)) },
-      on_partial: ->(text) { transmit(event: "partial", text: text) }
-    )
+  # def language
+  #   params[:language] || current_user&.preferred_language || 'en'
+  # end
 
-    transmit(event: "ready", mode: mode.to_s)
-  end
+  # def barge_in_enabled?
+  #   true
+  # end
 
-  def receive(data)
-    case data["type"]
-    when "audio"
-      @bridge.push_audio(data["data"])
-    when "end"
-      @bridge.finalize
-    when "speak"
-      @bridge.speak(data["text"])
-    when "stop"
-      @bridge.stop
-    end
-  end
-
-  def unsubscribed
-    @bridge&.disconnect
-  end
+  # def orchestrator_options
+  #   { min_tts_words: 6, threaded: true }
+  # end
 end

@@ -1,3 +1,6 @@
 export { useBridge } from './useBridge'
 export { useVoiceInput } from './useVoiceInput'
 export { useVoiceOutput } from './useVoiceOutput'
+export { useVAD } from './useVAD'
+export { useVoiceChannel } from './useVoiceChannel'
+export { useAudioPlayer } from './useAudioPlayer'

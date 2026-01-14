@@ -14,7 +14,7 @@ module StsBridge
       end
 
       def create_voice_channel
-        template "voice_channel.rb.tt", "app/channels/bridge_channel.rb"
+        template "voice_channel.rb.tt", "app/channels/voice_channel.rb"
       end
 
       def copy_frontend_files
@@ -27,10 +27,12 @@ module StsBridge
         say "\n"
         say "Next steps:"
         say "  1. Set OPENAI_API_KEY in your environment"
-        say "  2. Import frontend in your JavaScript:"
-        say "     import { BridgeClient } from './sts_bridge/client'"
-        say "  3. Or use React hooks:"
-        say "     import { useBridge } from './sts_bridge/hooks'"
+        say "  2. Import frontend hooks in your JavaScript:"
+        say "     import { useVAD, useVoiceChannel, useAudioPlayer } from './sts_bridge/hooks'"
+        say "  3. Connect to your VoiceChannel:"
+        say "     const { sendAudio, endSpeech } = useVoiceChannel({ language: 'en' })"
+        say "  4. Capture audio with VAD:"
+        say "     const { startRecording } = useVAD({ onAudioChunk: sendAudio, onSpeechEnd: endSpeech })"
         say "\n"
       end
     end
