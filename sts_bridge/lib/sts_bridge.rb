@@ -32,7 +32,7 @@ require_relative "sts_bridge/orchestrator"
 require_relative "sts_bridge/protocol/handler"
 
 # Rails integration (loaded only if Rails is present)
-if defined?(Rails) && defined?(ActionCable)
+if defined?(::Rails) && defined?(::ActionCable)
   require_relative "sts_bridge/rails/voice_channel"
 end
 
@@ -51,7 +51,7 @@ module StsBridge
     end
 
     def logger
-      config.logger || (defined?(Rails) ? Rails.logger : nil)
+      config.logger || (defined?(::Rails) ? ::Rails.logger : nil)
     end
   end
 end

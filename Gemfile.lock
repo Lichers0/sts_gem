@@ -415,7 +415,7 @@ DEPENDENCIES
   concurrent-ruby (~> 1.2)
   debug
   factory_bot_rails (~> 6.4)
-  faraday (~> 2.9)
+  faraday (~> 2.0)
   faraday-multipart (~> 1.0)
   image_processing (~> 1.2)
   inertia_rails (~> 3.16)
