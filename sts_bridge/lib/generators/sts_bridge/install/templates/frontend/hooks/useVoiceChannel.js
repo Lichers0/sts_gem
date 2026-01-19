@@ -17,6 +17,7 @@ export function useVoiceChannel({ language = 'ru', sessionId, channelName = 'Voi
   const [audioQueue, setAudioQueue] = useState([])
   const [chunksSent, setChunksSent] = useState(0)
   const [lastError, setLastError] = useState(null)
+  const [vadConfig, setVadConfig] = useState(null)
   const channelRef = useRef(null)
   const consumerRef = useRef(null)
 
@@ -50,6 +51,9 @@ export function useVoiceChannel({ language = 'ru', sessionId, channelName = 'Voi
 
           if (event === 'session_ready') {
             setState(payload.state)
+            if (payload.vad_config) {
+              setVadConfig(payload.vad_config)
+            }
           }
 
           if (event === 'state') {
@@ -146,6 +150,7 @@ export function useVoiceChannel({ language = 'ru', sessionId, channelName = 'Voi
     audioQueue,
     chunksSent,
     lastError,
+    vadConfig,
     sendAudio,
     endSpeech,
     stopGeneration,

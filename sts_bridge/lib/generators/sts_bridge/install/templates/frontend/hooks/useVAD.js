@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState, useCallback } from 'react'
+import { useEffect, useRef, useState, useCallback, useMemo } from 'react'
 
-const VAD_CONFIG = {
+const VAD_DEFAULTS = {
   sampleRate: 16000,
   chunkDuration: 300, // ms
   silenceThreshold: 0.01,
-  silenceDuration: 1000, // ms before end_of_speech
+  silenceDuration: 500, // ms before end_of_speech
   minSpeechDuration: 250 // ms
 }
 
@@ -25,7 +25,11 @@ export function useVAD({ onSpeechStart, onAudioChunk, onSpeechEnd, config = {} }
   const [audioLevel, setAudioLevel] = useState(0)
   const [error, setError] = useState(null)
 
-  const vadConfig = { ...VAD_CONFIG, ...config }
+  // Merge backend config (snake_case) with defaults
+  const vadConfig = useMemo(() => ({
+    ...VAD_DEFAULTS,
+    ...(config?.silence_duration && { silenceDuration: config.silence_duration })
+  }), [config?.silence_duration])
 
   const mediaStreamRef = useRef(null)
   const audioContextRef = useRef(null)

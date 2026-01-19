@@ -1,18 +1,24 @@
-import { useEffect, useRef, useState, useCallback } from 'react'
+import { useEffect, useRef, useState, useCallback, useMemo } from 'react'
 
-const VAD_CONFIG = {
+const VAD_DEFAULTS = {
   sampleRate: 16000,
   chunkDuration: 300, // ms
   silenceThreshold: 0.01,
-  silenceDuration: 1000, // ms before end_of_speech
+  silenceDuration: 500, // ms before end_of_speech
   minSpeechDuration: 250 // ms
 }
 
-export function useVAD({ onSpeechStart, onAudioChunk, onSpeechEnd }) {
+export function useVAD({ onSpeechStart, onAudioChunk, onSpeechEnd, config = {} }) {
   const [isRecording, setIsRecording] = useState(false)
   const [isSpeaking, setIsSpeaking] = useState(false)
   const [audioLevel, setAudioLevel] = useState(0)
   const [error, setError] = useState(null)
+
+  // Merge backend config (snake_case) with defaults
+  const vadConfig = useMemo(() => ({
+    ...VAD_DEFAULTS,
+    ...(config?.silence_duration && { silenceDuration: config.silence_duration })
+  }), [config?.silence_duration])
 
   const mediaStreamRef = useRef(null)
   const audioContextRef = useRef(null)
@@ -33,7 +39,7 @@ export function useVAD({ onSpeechStart, onAudioChunk, onSpeechEnd }) {
       console.log('[VAD] Requesting microphone access...')
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
-          sampleRate: VAD_CONFIG.sampleRate,
+          sampleRate: vadConfig.sampleRate,
           channelCount: 1,
           echoCancellation: true,
           noiseSuppression: true
@@ -42,7 +48,7 @@ export function useVAD({ onSpeechStart, onAudioChunk, onSpeechEnd }) {
 
       console.log('[VAD] Microphone access granted')
       mediaStreamRef.current = stream
-      audioContextRef.current = new AudioContext({ sampleRate: VAD_CONFIG.sampleRate })
+      audioContextRef.current = new AudioContext({ sampleRate: vadConfig.sampleRate })
 
       const source = audioContextRef.current.createMediaStreamSource(stream)
       processorRef.current = audioContextRef.current.createScriptProcessor(4096, 1, 1)
@@ -60,7 +66,7 @@ export function useVAD({ onSpeechStart, onAudioChunk, onSpeechEnd }) {
         audioBuffer.push(...inputData)
 
         // Send chunks periodically (but not after speech ended)
-        const samplesPerChunk = VAD_CONFIG.sampleRate * VAD_CONFIG.chunkDuration / 1000
+        const samplesPerChunk = vadConfig.sampleRate * vadConfig.chunkDuration / 1000
         if (audioBuffer.length >= samplesPerChunk) {
           const chunk = new Float32Array(audioBuffer.splice(0, samplesPerChunk))
           chunkCount++
@@ -71,14 +77,14 @@ export function useVAD({ onSpeechStart, onAudioChunk, onSpeechEnd }) {
         }
 
         // Simple VAD based on amplitude
-        if (amplitude > VAD_CONFIG.silenceThreshold) {
+        if (amplitude > vadConfig.silenceThreshold) {
           if (!speechStartTimeRef.current) {
             speechStartTimeRef.current = Date.now()
             speechEndedRef.current = false  // Allow sending chunks immediately
             console.log('[VAD] Speech started (tentative), resetting speechEnded')
           }
 
-          if (!isSpeakingRef.current && Date.now() - speechStartTimeRef.current > VAD_CONFIG.minSpeechDuration) {
+          if (!isSpeakingRef.current && Date.now() - speechStartTimeRef.current > vadConfig.minSpeechDuration) {
             isSpeakingRef.current = true
             setIsSpeaking(true)
             console.log('[VAD] Speech confirmed')
@@ -93,7 +99,7 @@ export function useVAD({ onSpeechStart, onAudioChunk, onSpeechEnd }) {
               console.log('[VAD] Silence started')
             }
 
-            if (Date.now() - silenceStartTimeRef.current > VAD_CONFIG.silenceDuration) {
+            if (Date.now() - silenceStartTimeRef.current > vadConfig.silenceDuration) {
               isSpeakingRef.current = false
               setIsSpeaking(false)
               speechStartTimeRef.current = null
@@ -115,7 +121,7 @@ export function useVAD({ onSpeechStart, onAudioChunk, onSpeechEnd }) {
       console.error('[VAD] Failed to start recording:', err)
       setError(err.message || 'Microphone access denied')
     }
-  }, [isRecording, onSpeechStart, onAudioChunk, onSpeechEnd])
+  }, [isRecording, onSpeechStart, onAudioChunk, onSpeechEnd, vadConfig])
 
   const stopRecording = useCallback(() => {
     console.log('[VAD] Stopping recording')

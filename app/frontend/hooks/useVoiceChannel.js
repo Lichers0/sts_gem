@@ -7,6 +7,7 @@ export function useVoiceChannel({ language, onEvent }) {
   const [audioQueue, setAudioQueue] = useState([])
   const [chunksSent, setChunksSent] = useState(0)
   const [lastError, setLastError] = useState(null)
+  const [vadConfig, setVadConfig] = useState(null)
   const channelRef = useRef(null)
   const consumerRef = useRef(null)
 
@@ -42,6 +43,9 @@ export function useVoiceChannel({ language, onEvent }) {
           if (event === 'session_ready') {
             console.log('[WS] Session ready:', payload)
             setState(payload.state)
+            if (payload.vad_config) {
+              setVadConfig(payload.vad_config)
+            }
           }
 
           if (event === 'state') {
@@ -136,6 +140,7 @@ export function useVoiceChannel({ language, onEvent }) {
     audioQueue,
     chunksSent,
     lastError,
+    vadConfig,
     sendAudio,
     endSpeech,
     stopGeneration,

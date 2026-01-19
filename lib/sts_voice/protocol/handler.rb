@@ -24,7 +24,10 @@ module StsVoice
         @broadcaster.call(:session_ready, {
           session_id: @session.id,
           state: @session.current_state,
-          language: @session.language
+          language: @session.language,
+          vad_config: {
+            silence_duration: StsVoice.configuration.silence_duration
+          }
         })
       end
 

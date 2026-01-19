@@ -43,6 +43,7 @@ export default function VoiceChat({ language = 'ru' }) {
     connectionStatus,
     chunksSent,
     lastError,
+    vadConfig,
     sendAudio,
     endSpeech,
     stopGeneration,
@@ -63,7 +64,8 @@ export default function VoiceChat({ language = 'ru' }) {
   } = useVAD({
     onSpeechStart: () => console.log('[VoiceChat] Speech started'),
     onAudioChunk: sendAudio,
-    onSpeechEnd: endSpeech
+    onSpeechEnd: endSpeech,
+    config: vadConfig
   })
 
   const handleBargeIn = useCallback(() => {
