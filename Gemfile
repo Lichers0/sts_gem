@@ -55,7 +55,7 @@ group :development do
 end
 
 gem "vite_rails", "~> 3.0"
-gem "inertia_rails", "~> 3.16"
+gem "inertia_rails", "~> 3.17"
 
 # Voice AI dependencies
 gem "concurrent-ruby", "~> 1.2"  # Thread-safe operations
