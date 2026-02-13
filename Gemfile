@@ -59,5 +59,5 @@ gem "inertia_rails", "~> 3.16"
 
 # Voice AI dependencies
 gem "concurrent-ruby", "~> 1.2"  # Thread-safe operations
-gem "faraday", "~> 2.0"          # HTTP client for APIs
+gem "faraday", "~> 2.14"         # HTTP client for APIs
 gem "faraday-multipart", "~> 1.0" # Multipart uploads for Whisper
